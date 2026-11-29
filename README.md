@@ -13,6 +13,12 @@ Made by [PROOF OF DATA](https://proofofdata.io/) ([YouTube](https://www.youtube.
 
 **📖 Illustrated step-by-step setup guide, every screen explained:** <https://proofofdata.io/reels/>
 
+## Watch the video
+
+[![How I Automate YouTube Shorts to Instagram Reels (100% Free Scheduler)](https://img.youtube.com/vi/YNblxQJrRzQ/maxresdefault.jpg)](https://www.youtube.com/watch?v=YNblxQJrRzQ)
+
+How it works and why it's free: **[How I automate YouTube Shorts to Instagram Reels](https://proofofdata.io/ai-vibe-coding/how-i-automate-youtube-shorts-to-instagram-reels-100-percent-free-scheduler/)**
+
 ---
 
 ## What you need
