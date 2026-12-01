@@ -172,6 +172,28 @@ stays on as a backup; the never-publish-twice guards make extra runs harmless).
 
 If you change the publish time in the panel, change the cron-job.org schedule too.
 
+### 8 · More channels (optional)
+
+One panel can run several YouTube channels, each posting to its own Instagram account. Every channel gets
+its **own private repository**, so it has its own Instagram token and account ID, publish time, comment and
+history, and the channels never touch each other.
+
+1. Create another empty private repository (e.g. `shorts-to-reels-mychannel2`).
+2. Give your GitHub token access to it: **GitHub → Settings → Developer settings → Fine-grained tokens** →
+   your token → **Repository access** → add the new repository (or create a new token with the same permissions).
+3. In the panel, open the channel menu under **Reels Studio** (top left) → **＋ Add channel…**. Your token and
+   YouTube key are already filled in; enter the new repository and press **Connect panel**.
+4. Go through the checklist again for this channel: upload the project, add the Instagram token and account ID
+   of the **second** Instagram account, pick the channel and publish time, run the access test.
+
+Switch channels in the same menu. The YouTube API key can be the same for all channels. One Meta System User
+token can cover several Instagram accounts if you assign all of them to it (step 4b), so only the
+**account ID** has to differ. "Download my Shorts" saves each channel into its own folder
+(`Downloads/Shorts/<channel>`). If you use cron-job.org (step 7), add one job per repository. To remove a
+channel from the panel, switch to it and press **Disconnect** in Settings. Nothing on GitHub or Instagram is deleted.
+Free GitHub Actions minutes for private repositories are shared by all your repositories, so check
+**GitHub → Settings → Billing** now and then.
+
 ---
 
 ## Daily use

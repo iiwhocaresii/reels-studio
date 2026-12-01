@@ -5,6 +5,7 @@ const DEFAULT_TIME = "17:00";
 const PREP_LEAD = 35;            // the publish cron starts 35 min before publish time → same-day scheduling closes then
 const MAX_DAYS_AHEAD = 88;       // GitHub keeps artifacts for 90 days at most
 const STORE_KEY = "pod-reels-panel";
+const PROFILES_KEY = "pod-reels-profiles"; // every connected channel (one repository each)
 const FILTER_KEY = "pod-reels-short-filter";
 const THEME_KEY = "pod-reels-theme";
 const PUBLISH_WORKFLOW_PATH = ".github/workflows/publish.yml";
@@ -184,6 +185,9 @@ const S = {
   lastSync: null,
   syncError: null,
   pollTimer: null,
+  profiles: [],        // saved connections, one per channel/repository
+  addingProfile: false,
+  gen: 0,              // bumped on every channel switch; late answers for the old channel are dropped
 };
 
 function loadCfg() {
@@ -201,6 +205,90 @@ function saveCfg() {
     sessionStorage.removeItem(STORE_KEY);
     (S.remember ? localStorage : sessionStorage).setItem(STORE_KEY, JSON.stringify(S.cfg));
   } catch { /* works without storage too */ }
+  rememberProfile();
+}
+
+/* --- channel profiles: one repository per channel, switched from the top bar --- */
+const sameRepo = (a, b) => String(a || "").toLowerCase() === String(b || "").toLowerCase();
+function loadProfiles() {
+  for (const store of [() => localStorage, () => sessionStorage]) {
+    try {
+      const raw = store().getItem(PROFILES_KEY);
+      if (raw) { const list = JSON.parse(raw); if (Array.isArray(list)) return list.filter((p) => p?.repo); }
+    } catch { /* storage unavailable */ }
+  }
+  return [];
+}
+function saveProfiles() {
+  try {
+    localStorage.removeItem(PROFILES_KEY);
+    sessionStorage.removeItem(PROFILES_KEY);
+    if (S.profiles.length) (S.remember ? localStorage : sessionStorage).setItem(PROFILES_KEY, JSON.stringify(S.profiles));
+  } catch { /* works without storage too */ }
+}
+/** Keeps the active connection in the profile list (called on every saveCfg). */
+function rememberProfile() {
+  if (!S.cfg.token || !S.cfg.repo) return;
+  const i = S.profiles.findIndex((p) => sameRepo(p.repo, S.cfg.repo));
+  if (i < 0) S.profiles.push({ ...S.cfg });
+  else S.profiles[i] = { ...S.cfg };
+  saveProfiles();
+  renderProfiles();
+}
+/** Per-repository state that must never leak from one channel into another. */
+function resetRepoState() {
+  S.gen++;
+  clearTimeout(S.pollTimer);
+  Object.assign(S, {
+    repo: null, shorts: [], shortsError: null, videos: {}, artifacts: [], prepRuns: [], pubRuns: [], verifyRuns: [], todayRuns: [],
+    history: null, secrets: null, variables: null, workflows: null, days: new Map(), selVideo: null, selDate: null, replace: false,
+    videoFile: null, todayAt: "", optimistic: [], verifyOk: false, verifyCache: null, pendingChannel: null, syncError: null, lastSync: null,
+    busy: false, month: null,
+  });
+}
+const profileLabel = (p) => p.channelInfo?.title || p.repo;
+function renderProfiles() {
+  const sel = $("#profile-sel");
+  if (!sel) return;
+  const connected = !!(S.cfg.token && S.cfg.repo);
+  sel.hidden = !connected;
+  $("#brand-sub").hidden = connected;
+  if (!connected) return;
+  sel.innerHTML = S.profiles.map((p) => `<option value="${esc(p.repo)}"${sameRepo(p.repo, S.cfg.repo) ? " selected" : ""}>${esc(profileLabel(p))}</option>`).join("")
+    + `<option value="__add">＋ Add channel…</option>`;
+  sel.title = `Channel: ${profileLabel(S.cfg)} (${S.cfg.repo})`;
+}
+function switchProfile(repo) {
+  const p = S.profiles.find((x) => sameRepo(x.repo, repo));
+  if (!p || sameRepo(p.repo, S.cfg.repo)) return;
+  // Scheduling, uploading or a test still sending to the current repository: never split it across two.
+  if (S.cfg.repo && document.querySelector("button:disabled .spin")) {
+    toast("Wait until the current action finishes, then switch the channel.", "info");
+    renderProfiles();
+    return;
+  }
+  resetRepoState();
+  S.cfg = { ...p };
+  S.addingProfile = false;
+  saveCfg();
+  toast(`Switched to <b>${esc(profileLabel(p))}</b>.`, "ok", 3000);
+  startApp();
+  if (S.app) { refreshLocal(); downloadShorts({ quiet: true }); }
+}
+function startAddProfile() {
+  S.addingProfile = true;
+  $("#w-token").value = S.cfg.token || "";
+  $("#w-yt").value = S.cfg.ytKey || "";
+  $("#w-repo").value = "";
+  $("#w-remember").checked = S.remember;
+  showView(S.view);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  setTimeout(() => $("#w-repo").focus({ preventScroll: true }), 300); // keep the "Adding another channel" note in view
+}
+function cancelAddProfile() {
+  S.addingProfile = false;
+  renderProfiles();
+  showView(S.view);
 }
 
 /* ------------------------------------------------------------------ toasts */
@@ -318,6 +406,7 @@ async function loadShorts() {
   if (!S.cfg.ytKey) { S.shortsError = "nokey"; return; }
   if (!S.cfg.channel) { S.shortsError = "nochannel"; return; }
   const suffix = S.cfg.channel.slice(2);
+  const gen = S.gen;
   try {
     let ids;
     try {
@@ -326,10 +415,11 @@ async function loadShorts() {
       ids = (await yt("playlistItems", { part: "contentDetails", playlistId: "UU" + suffix, maxResults: 50 })).items.map((i) => i.contentDetails.videoId);
     }
     await loadVideos(ids);
+    if (gen !== S.gen) return; // switched to another channel meanwhile
     S.shorts = ids.map((id) => S.videos[id]).filter((v) => v && v.duration <= 180);
     if (!S.shorts.length) S.shortsError = "empty";
   } catch (e) {
-    S.shortsError = e.message;
+    if (gen === S.gen) S.shortsError = e.message;
   }
 }
 
@@ -359,8 +449,11 @@ async function lookupChannel(input) {
 }
 async function ensureChannelInfo() {
   if (!S.cfg.channel || !S.cfg.ytKey || S.cfg.channelInfo?.id === S.cfg.channel) return;
+  const gen = S.gen;
   try {
-    S.cfg.channelInfo = await lookupChannel(S.cfg.channel);
+    const info = await lookupChannel(S.cfg.channel);
+    if (gen !== S.gen) return;
+    S.cfg.channelInfo = info;
     saveCfg();
     renderBrand();
   } catch { /* the panel works without it */ }
@@ -492,9 +585,10 @@ const hasActiveRuns = () => [...S.prepRuns, ...S.pubRuns, ...S.verifyRuns].some(
 async function refresh({ quiet = false } = {}) {
   if (!S.cfg.token || !S.cfg.repo || S.busy) return;
   S.busy = true;
+  const gen = S.gen;
   setSync("busy", "Syncing…");
   try {
-    const [repo, artifacts, prepRuns, pubRuns, verifyRuns, todayRuns, history] = await Promise.all([
+    const answers = await Promise.all([
       S.repo ? Promise.resolve(S.repo) : gh(R()),
       listArtifacts(),
       listRuns(WORKFLOWS.prepare, 40),
@@ -503,6 +597,8 @@ async function refresh({ quiet = false } = {}) {
       listRuns(WORKFLOWS.today, 20),
       loadHistory(),
     ]);
+    if (gen !== S.gen) return; // the channel was switched meanwhile: drop the old channel's data
+    const [repo, artifacts, prepRuns, pubRuns, verifyRuns, todayRuns, history] = answers;
     // Keep "just scheduled" placeholders until the real run shows up (max. 5 minutes).
     S.optimistic = (S.optimistic || []).filter((o) => Date.now() + o.id < 300000
       && ![...prepRuns, ...todayRuns].some((r) => r.display_title === o.display_title && Date.parse(r.created_at) >= -o.id - 120000));
@@ -517,11 +613,12 @@ async function refresh({ quiet = false } = {}) {
     await loadVideos(ids).catch(() => {});
     setSync("ok", `Updated ${fmtTime(S.lastSync)}`);
   } catch (e) {
+    if (gen !== S.gen) return;
     S.syncError = e;
     setSync("err", "Sync error");
     if (!quiet) toast(ghErrorText(e), "err", 8000);
   } finally {
-    S.busy = false;
+    if (gen === S.gen) S.busy = false;
   }
   renderData();
   schedulePoll();
@@ -536,11 +633,13 @@ function setSync(kind, text) {
 }
 
 async function loadSettingsData() {
+  const gen = S.gen;
   const [secrets, variables, workflows] = await Promise.all([
     gh(`${R()}/actions/secrets?per_page=100`).then((d) => d.secrets).catch((e) => ({ error: e })),
     gh(`${R()}/actions/variables?per_page=100`).then((d) => d.variables).catch((e) => ({ error: e })),
     gh(`${R()}/actions/workflows`).then((d) => d.workflows).catch((e) => ({ error: e })),
   ]);
+  if (gen !== S.gen) return;
   Object.assign(S, { secrets, variables, workflows });
   syncScheduleFromVars();
 }
@@ -577,13 +676,17 @@ function setupSteps() {
 /* ------------------------------------------------------------------ render: shell */
 function renderBrand() {
   $("#brand-sub").textContent = S.cfg.channelInfo?.title || "Shorts → Reels";
+  renderProfiles();
 }
 function showView(view, scrollTo) {
   S.view = view;
   const connected = !!(S.cfg.token && S.cfg.repo);
-  $("#nav").hidden = $("#sync").hidden = $("#btn-refresh").hidden = !connected;
-  $("#view-welcome").hidden = connected;
-  for (const v of ["planner", "queue", "history", "settings"]) $(`#view-${v}`).hidden = !connected || v !== view;
+  const main = connected && !S.addingProfile;
+  $("#nav").hidden = $("#sync").hidden = $("#btn-refresh").hidden = !main;
+  $("#view-welcome").hidden = main;
+  $("#w-adding").hidden = !(connected && S.addingProfile);
+  for (const v of ["planner", "queue", "history", "settings"]) $(`#view-${v}`).hidden = !main || v !== view;
+  if (!main) return;
   document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
   if (connected && view === "settings") renderSettings();
   renderData();
@@ -981,6 +1084,7 @@ async function cancelToday(id) {
 async function markPublished(videoId) {
   if (!videoId || !confirm(`Mark “${videoTitle(videoId)}” as already posted on Instagram?\nIt can't be scheduled after that.`)) return;
   const path = `${R()}/contents/history/published.json`;
+  const gen = S.gen;
   let sha, list = [];
   try {
     const f = await gh(path);
@@ -995,6 +1099,7 @@ async function markPublished(videoId) {
       await gh(path, { method: "PUT", body: { message: `Mark ${videoId} as published (Reels Studio)`, content: textToB64(JSON.stringify(list, null, 2) + "\n"), ...(sha ? { sha } : {}) } });
     } catch (e) { toast(ghErrorText(e), "err", 8000); return; }
   }
+  if (gen !== S.gen) return;
   S.history = list;
   S.selDate = S.selVideo = null;
   buildDays();
@@ -1579,17 +1684,34 @@ function normalizeRepo(s) {
 }
 async function connect(token, repo, ytKey, remember) {
   const prev = S.cfg;
-  S.cfg = { ...prev, token: token.trim(), repo: normalizeRepo(repo), ytKey: (ytKey || "").trim() };
-  S.remember = remember;
-  if (!S.cfg.token || !/^[^/\s]+\/[^/\s]+$/.test(S.cfg.repo)) { toast("Fill in both the token and the repository as owner/name.", "err"); S.cfg = prev; return false; }
-  if (prev.repo && prev.repo !== S.cfg.repo) Object.assign(S.cfg, { channel: "", channelInfo: null, tz: "", time: "" });
+  const next = { ...prev, token: token.trim(), repo: normalizeRepo(repo), ytKey: (ytKey || "").trim() };
+  if (!next.token || !/^[^/\s]+\/[^/\s]+$/.test(next.repo)) { toast("Fill in both the token and the repository as owner/name.", "err"); return false; }
+  const switching = !!prev.repo && !sameRepo(prev.repo, next.repo);
+  if (switching) {
+    // Another repository = another channel: start from its saved profile, or from scratch.
+    const known = S.profiles.find((p) => sameRepo(p.repo, next.repo));
+    Object.assign(next, { channel: known?.channel || "", channelInfo: known?.channelInfo || null, tz: known?.tz || "", time: known?.time || "" });
+  }
+  S.cfg = next;
+  let repoInfo;
   try {
-    S.repo = await gh(R());
+    repoInfo = await gh(R());
   } catch (e) {
-    toast(ghErrorText(e), "err", 9000);
+    const hint = e.status === 404 && S.addingProfile ? " Did you give your token access to the new repository?" : "";
+    toast(ghErrorText(e) + hint, "err", 9000);
     S.cfg = prev;
     return false;
   }
+  if (switching) resetRepoState();
+  // A new token or YouTube key replaces the old one in every channel that shared it.
+  for (const p of S.profiles) {
+    if (prev.token && p.token === prev.token) p.token = next.token;
+    if (prev.ytKey && p.ytKey === prev.ytKey) p.ytKey = next.ytKey;
+  }
+  S.cfg = next;
+  S.repo = repoInfo;
+  S.remember = remember;
+  S.addingProfile = false;
   saveCfg();
   S.shorts = []; S.videos = {};
   toast(`Connected to <b>${esc(S.cfg.repo)}</b>${S.repo.private ? " (private)" : ""}.`, "ok");
@@ -1678,13 +1800,26 @@ document.addEventListener("click", (ev) => {
       connect($("#s-token").value, $("#s-repo").value, $("#s-yt").value, $("#s-remember").checked)
         .then((ok) => { if (ok) startApp(); });
       break;
-    case "btn-logout":
-      if (confirm("Disconnect the panel and remove the saved token from this computer?")) {
+    case "w-cancel": cancelAddProfile(); break;
+    case "btn-logout": {
+      const others = S.profiles.filter((p) => !sameRepo(p.repo, S.cfg.repo));
+      const msg = others.length
+        ? `Remove the channel “${profileLabel(S.cfg)}” (${S.cfg.repo}) from this panel? Nothing on GitHub or Instagram is deleted, and your other channels stay.`
+        : "Disconnect the panel and remove the saved token from this computer?";
+      if (confirm(msg)) {
+        S.profiles = others;
+        saveProfiles();
+        if (others.length) {
+          S.cfg = {};
+          switchProfile(others[0].repo);
+          break;
+        }
         S.cfg = {}; saveCfg();
         try { localStorage.removeItem(STORE_KEY); sessionStorage.removeItem(STORE_KEY); } catch { /* nothing */ }
         location.reload();
       }
       break;
+    }
     case "btn-upload": uploadProject(); break;
     case "btn-verify": runVerify(); break;
     case "btn-save-vars": saveVariables(); break;
@@ -1706,6 +1841,11 @@ document.addEventListener("change", (ev) => {
     renderActionBar();
   }
   if (ev.target.id === "sch-tz" || ev.target.id === "sch-time") renderScheduleHint();
+  if (ev.target.id === "profile-sel") {
+    const v = ev.target.value;
+    if (v === "__add") { renderProfiles(); startAddProfile(); } // put the select back on the current channel
+    else switchProfile(v);
+  }
 });
 document.addEventListener("input", (ev) => {
   if (ev.target.id === "sch-time") renderScheduleHint();
@@ -1730,6 +1870,8 @@ function toggleTheme() {
 /* ------------------------------------------------------------------ start */
 try { applyTheme(localStorage.getItem(THEME_KEY)); } catch { applyTheme("dark"); }
 S.cfg = loadCfg();
+S.profiles = loadProfiles();
 importHandoff();
+rememberProfile(); // panels from before profiles existed: the current connection becomes the first channel
 startApp();
 initLocalApp();

@@ -494,3 +494,13 @@ table.runs tr:hover td { background: var(--surface-2); }
 /* ---------- desktop app (tools/studio.py) ---------- */
 .card-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 .dl-status { margin: 0 20px 12px; padding: 8px 12px; border-radius: 10px; background: var(--surface-2, var(--surface)); border: 1px solid var(--border); font: 500 12.5px/1.4 "JetBrains Mono", Consolas, monospace; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* channel profiles (one repository per channel) */
+.profile-sel {
+  display: block; margin-top: 2px; max-width: 220px; width: auto;
+  padding: 2px 24px 2px 6px; min-height: 0; height: auto;
+  font: 500 11.5px "JetBrains Mono", monospace; color: var(--muted);
+  background-color: var(--surface-2); border-radius: 8px;
+}
+.adding-note { margin-bottom: 18px; border-color: var(--accent-line); }
+.adding-note p { margin: 6px 0 12px; }

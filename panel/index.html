@@ -19,6 +19,7 @@
       <div>
         <div class="brand-name">Reels Studio</div>
         <div class="brand-sub" id="brand-sub">Shorts → Reels</div>
+        <select id="profile-sel" class="profile-sel" title="Switch channel" aria-label="Channel" hidden></select>
       </div>
     </div>
     <nav class="nav" id="nav" hidden>
@@ -41,6 +42,12 @@
   <main>
     <!-- ===================== FIRST RUN ===================== -->
     <section id="view-welcome" class="welcome" hidden>
+      <div id="w-adding" class="card card-pad adding-note" hidden>
+        <b>Adding another channel.</b>
+        <p class="hint">Each channel gets its own private repository (its own Instagram account, publish time and history), so your current channel keeps running untouched.
+          Create a new empty repository for this channel, then give your GitHub token access to it too: <b>GitHub → Settings → Developer settings → Fine-grained tokens</b> → your token → <b>Repository access</b> → add the new repository (or create a new token). Your token and YouTube key are filled in below.</p>
+        <button class="btn sm" id="w-cancel">← Back to my channel</button>
+      </div>
       <span class="pill">Free tool · YouTube Shorts → Instagram Reels</span>
       <h1>Post your Shorts<br><em>as Reels on autopilot</em></h1>
       <p>Pick a Short, pick a day, done. Your Reel goes live at the time you choose, with your pinned comment – all running in the cloud for free on GitHub Actions. No code, no terminal. First, connect this panel to GitHub once.</p>
