@@ -22,6 +22,7 @@ import pytz
 import config
 from publisher import GraphClient, build_caption, build_comment, compute_publish_time, fmt_unix, publish_reel, sleep_until, to_unix
 from cover import make_grid_cover
+import facebook_page
 from youtube_client import YouTubeClient, download_short, find_full_video_url, use_uploaded_video
 
 SKIP_COMMENT = "No author comment found, the commenting step will be skipped."
@@ -235,15 +236,17 @@ def cmd_publish(args) -> int:
     permalink = client.permalink(media_id)
     print(f"🚀 Reel published {fmt_unix(published_at)}: {permalink} (media {media_id})")
     config.gh_summary(f"### 🚀 Reel published\n{permalink} · {fmt_unix(published_at)}")
+    fb = facebook_page.share(config.VIDEO_FILE, pending["caption"])  # FACEBOOK_REELS=on; never raises
+    fb_fields = {"facebook_video_id": fb["video_id"], "facebook_url": fb["url"]} if fb else {}
 
     record_published({
         "video_id": pending["video_id"], "title": pending["title"], "published_on": planned_day,
-        "published_at": int(published_at), "media_id": media_id, "permalink": permalink, **mode,
+        "published_at": int(published_at), "media_id": media_id, "permalink": permalink, **fb_fields, **mode,
     })
     config.WORK_DIR.joinpath("published.json").write_text(
         json.dumps(
             {"media_id": media_id, "permalink": permalink, "published_at": int(published_at),
-             "video_id": pending["video_id"], "title": pending["title"]},
+             "video_id": pending["video_id"], "title": pending["title"], **fb_fields},
             ensure_ascii=False, indent=2,
         ),
         encoding="utf-8",

@@ -260,6 +260,13 @@
             </select>
             <span class="hint">Meta requires the label on realistic AI-generated video. It can only be set when publishing; you can change it for each Reel when scheduling.</span>
           </label>
+          <label class="field">Also post on Facebook
+            <select id="var-FACEBOOK_REELS">
+              <option value="off">No, Instagram only</option>
+              <option value="on">Yes: the same Reel on the Facebook Page linked to this Instagram</option>
+            </select>
+            <span class="hint">Needs a token with <b>pages_manage_posts</b> (README → 4b). If Facebook fails, the Instagram Reel still goes out; run the access test after switching it on.</span>
+          </label>
           <label class="field">How the video is handed to Instagram
             <select id="var-MEDIA_HOST">
               <option value="resumable">Direct upload to Meta (recommended)</option>

@@ -194,6 +194,24 @@ def check_graph(config) -> None:
         except Exception:  # noqa: BLE001 – may not work for System User / Page tokens
             pass
 
+    if config.FACEBOOK_REELS:
+        # Option "Also post on Facebook": the Page linked to the Instagram account + permission to post on it.
+        import facebook_page
+
+        try:
+            page = facebook_page.find_page(config.env("GRAPH_API_ACCESS_TOKEN"), config.env("GRAPH_API_ACCOUNT_ID"))
+            check("Facebook Page linked to Instagram", True, page.get("name", ""))
+        except Exception as exc:  # noqa: BLE001
+            check("Facebook Page linked to Instagram", False, str(exc)[:300])
+            return
+        try:
+            perms = client.request("GET", "me/permissions").get("data", [])
+            granted = {p["permission"] for p in perms if p.get("status") == "granted"}
+            check("Token permission pages_manage_posts (Facebook Reels)", "pages_manage_posts" in granted,
+                  "granted" if "pages_manage_posts" in granted else "missing – generate a new System User token with pages_manage_posts")
+        except Exception as exc:  # noqa: BLE001
+            check("Token permission pages_manage_posts (Facebook Reels)", False, str(exc)[:200])
+
 
 def check_upload(config) -> None:
     import tempfile

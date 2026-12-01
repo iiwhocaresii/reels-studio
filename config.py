@@ -80,6 +80,10 @@ COMMENT_TEMPLATE = env("COMMENT_TEMPLATE", "▶️ Full video on YouTube: {full_
 # It can only be set when publishing, not added afterwards.
 AI_LABEL = env("AI_LABEL", "off").lower() in ("on", "true", "yes", "1")
 
+# on = after the Instagram Reel, post the same video as a Reel on the Facebook Page linked to the Instagram account
+# (the token needs pages_manage_posts). A Facebook failure never stops the Instagram Reel.
+FACEBOOK_REELS = env("FACEBOOK_REELS", "off").lower() in ("on", "true", "yes", "1")
+
 # grid    = the Short's design at full height on a landscape cover with a blurred fill on the sides,
 #           hosted for about 1 h because the API needs a public image URL
 # youtube = YouTube thumbnail as is (the profile grid crops its edges)

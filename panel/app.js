@@ -20,7 +20,7 @@ const SECRETS = [
   { name: "YTDLP_COOKIES", label: "YouTube cookies (optional)", required: false, multiline: true, hint: "Only needed if YouTube blocks downloads (“Sign in to confirm you're not a bot”). Paste the contents of cookies.txt." },
 ];
 const VARIABLES = {
-  COVER_MODE: "grid", AI_LABEL: "off", MEDIA_HOST: "resumable", COMMENT_DELAY_SECONDS: "60",
+  COVER_MODE: "grid", AI_LABEL: "off", FACEBOOK_REELS: "off", MEDIA_HOST: "resumable", COMMENT_DELAY_SECONDS: "60",
   COMMENT_MODE: "youtube", COMMENT_TEMPLATE: "▶️ Full video on YouTube: {full_video_url}\n🔗 Link in bio",
 };
 const WORKFLOWS = { prepare: "prepare.yml", publish: "publish.yml", verify: "verify.yml", today: "post-today.yml" };

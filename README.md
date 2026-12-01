@@ -119,6 +119,7 @@ The free quota is 10,000 units per day; one scheduled Reel uses roughly 5–10.
    - `pages_show_list`
    - `pages_read_engagement`
    - `business_management`
+   - `pages_manage_posts` – only for step 9 (the same Reel also on Facebook)
 4. The token (starts with `EAA…`) is **`GRAPH_API_ACCESS_TOKEN`**.
 
 > Alternative: the [Graph API Explorer](https://developers.facebook.com/tools/explorer/)
@@ -200,6 +201,18 @@ Free GitHub Actions minutes for private repositories are shared by all your repo
 the free plan). One channel posting every day uses roughly 600 of them, so three channels fit; check
 **GitHub → Settings → Billing → Usage** now and then.
 
+### 9 · Also post on Facebook (optional)
+Instagram's API has no “also share to Facebook” switch, so Reels Studio can upload the same video as a Reel to the
+**Facebook Page linked to the Instagram account** right after the Instagram Reel goes out (same caption).
+1. The System User token needs **`pages_manage_posts`** besides the permissions from step 4b, and the System User
+   needs the Page assigned (Content). *Generate new token* creates an extra token, the old one keeps working.
+   Paste the new token into **Settings → API keys → Instagram (Meta) access token** of the channel.
+2. **Settings → Options → Also post on Facebook → Yes**, *Save options*, then **Upload / update project** once.
+3. **Run access test**: it must find the Page and the `pages_manage_posts` permission.
+
+The Page is found by itself (the Page whose linked Instagram account is `GRAPH_API_ACCOUNT_ID`). If Facebook fails,
+the Instagram Reel is already out: the run only shows a warning. Facebook picks the cover from the video.
+
 ---
 
 ## Daily use
@@ -275,6 +288,7 @@ the free plan). One channel posting every day uses roughly 600 of them, so three
 | `youtube_client.py` | Latest Short, metadata, author comment, download via yt-dlp |
 | `publisher.py` | Caption + hashtags, timing, Graph API, publishing |
 | `auto_commenter.py` | Posts the comment under the Reel |
+| `facebook_page.py` | Optional: the same Reel on the linked Facebook Page (`FACEBOOK_REELS`) |
 | `media_host.py` | Fallback temporary public hosting (litterbox / R2 / S3) |
 | `config.py` | Configuration from `.env` / environment variables |
 | `verify_setup.py` | Checks all credentials |
@@ -303,6 +317,7 @@ the free plan). One channel posting every day uses roughly 600 of them, so three
 | `COMMENT_TEMPLATE` | `▶️ Full video on YouTube: {full_video_url}`<br>`🔗 Link in bio` | `{full_video_url}` = first YouTube link in the Short's description (else your channel), also `{short_url}`, `{channel_url}`, `{title}` |
 | `COVER_MODE` | `grid` | `grid` = the Short's design at full height on a landscape cover, blurred fill on the sides (hosted ~1 h on Litterbox, Uguu or tmpfiles.org, falls back to `youtube`), `youtube` = thumbnail as is (grid crops it), `none` = Instagram picks a frame |
 | `AI_LABEL` | `off` | default Instagram “AI info” label (`on`/`off`); changeable per Reel when scheduling |
+| `FACEBOOK_REELS` | `off` | `on` = the same Reel also on the linked Facebook Page (step 9, needs `pages_manage_posts`) |
 | `MEDIA_HOST` | `resumable` | `litterbox` / `s3` fallbacks |
 | `GRAPH_API_HOST` / `GRAPH_API_VERSION` | `graph.facebook.com` / `v24.0` | |
 

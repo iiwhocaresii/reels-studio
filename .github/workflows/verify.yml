@@ -16,6 +16,7 @@ jobs:
       YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
       GRAPH_API_ACCESS_TOKEN: ${{ secrets.GRAPH_API_ACCESS_TOKEN }}
       GRAPH_API_ACCOUNT_ID: ${{ secrets.GRAPH_API_ACCOUNT_ID }}
+      FACEBOOK_REELS: ${{ vars.FACEBOOK_REELS }}
       YOUTUBE_CHANNEL_ID: ${{ vars.YOUTUBE_CHANNEL_ID }}
       TIMEZONE: ${{ vars.TIMEZONE || 'UTC' }}
       PUBLISH_TIME: ${{ vars.PUBLISH_TIME }}
