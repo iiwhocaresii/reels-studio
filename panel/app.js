@@ -6,12 +6,15 @@ const PREP_LEAD = 35;            // the publish cron starts 35 min before publis
 const MAX_DAYS_AHEAD = 88;       // GitHub keeps artifacts for 90 days at most
 const STORE_KEY = "pod-reels-panel";
 const PROFILES_KEY = "pod-reels-profiles"; // every connected channel (one repository each)
+const META_SECRET = "GRAPH_API_ACCESS_TOKEN";
+/** Other channels whose Meta token this panel remembers (offered when setting up a channel). */
+const metaSources = () => S.profiles.filter((p) => p.metaToken && !sameRepo(p.repo, S.cfg.repo) && p.metaToken !== S.cfg.metaToken);
 const FILTER_KEY = "pod-reels-short-filter";
 const THEME_KEY = "pod-reels-theme";
 const PUBLISH_WORKFLOW_PATH = ".github/workflows/publish.yml";
 const SECRETS = [
   { name: "YOUTUBE_API_KEY", label: "YouTube Data API key", required: true, hint: "Google Cloud Console → APIs & Services → Credentials → API key." },
-  { name: "GRAPH_API_ACCESS_TOKEN", label: "Instagram (Meta) access token", required: true, hint: "System User token from Meta Business Suite (starts with EAA…)." },
+  { name: "GRAPH_API_ACCESS_TOKEN", label: "Instagram (Meta) access token", required: true, hint: "System User token from Meta Business Suite (starts with EAA…). With “Remember on this computer” the panel keeps it on this computer, so your other channels can reuse it with one click." },
   { name: "GRAPH_API_ACCOUNT_ID", label: "Instagram account ID", required: true, hint: "The 17841… number from Graph API Explorer (instagram_business_account.id)." },
   { name: "YTDLP_PROXY", label: "YouTube download proxy (optional, paid)", required: false, hint: "Only if you want YouTube downloads without attaching files: a residential proxy URL, e.g. http://user:pass@host:port. Not needed when you attach videos." },
   { name: "YTDLP_COOKIES", label: "YouTube cookies (optional)", required: false, multiline: true, hint: "Only needed if YouTube blocks downloads (“Sign in to confirm you're not a bot”). Paste the contents of cookies.txt." },
@@ -1341,6 +1344,7 @@ function renderSecrets() {
         <div class="input-row">
           ${input}
           ${s.name === "YOUTUBE_API_KEY" && S.cfg.ytKey ? `<button class="btn sm" data-fill-yt>Use the panel's key</button>` : ""}
+          ${s.name === META_SECRET ? metaSources().map((p) => `<button class="btn sm" data-fill-meta="${esc(p.repo)}" title="One Meta System User token can serve several Instagram accounts assigned to it">Use the token from ${esc(profileLabel(p))}</button>`).join("") : ""}
           <button class="btn" data-save-secret="${s.name}">Save</button>
           ${existing && !s.required ? `<button class="btn ghost danger" data-del-secret="${s.name}">Delete</button>` : ""}
         </div>
@@ -1349,6 +1353,31 @@ function renderSecrets() {
 }
 function renderVariables() {
   for (const [name, def] of Object.entries(VARIABLES)) $(`#var-${name}`).value = repoVar(name) || def;
+  const others = S.profiles.filter((p) => !sameRepo(p.repo, S.cfg.repo));
+  $("#copy-options").innerHTML = others.length
+    ? `<div class="input-row copy-row"><span class="hint">Same options as another channel?</span>${others.map((p) => `<button class="btn sm" data-copy-vars="${esc(p.repo)}">Copy from ${esc(profileLabel(p))}</button>`).join("")}</div>`
+    : "";
+}
+/** Fills the Options form with another channel's repository variables (variables can be read; secrets can't). Nothing is saved until "Save options". */
+async function copyVarsFrom(repo) {
+  const p = S.profiles.find((x) => sameRepo(x.repo, repo));
+  if (!p) return;
+  const read = async (token) => {
+    const res = await fetch(`https://api.github.com/repos/${repo}/actions/variables?per_page=100`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
+    }).catch(() => null);
+    if (!res?.ok) throw new ApiError(res?.status || 0, res ? res.statusText : "network");
+    return (await res.json()).variables || [];
+  };
+  let vars;
+  try { vars = await read(S.cfg.token); } catch { try { vars = await read(p.token); } catch (e) { toast(`Couldn't read the options of ${esc(profileLabel(p))}: ${ghErrorText(e)}`, "err", 8000); return; } }
+  let n = 0;
+  for (const name of Object.keys(VARIABLES)) {
+    const v = vars.find((x) => x.name === name)?.value;
+    if (v !== undefined && $(`#var-${name}`)) { $(`#var-${name}`).value = v; n++; }
+  }
+  toast(n ? `Copied ${n} options from <b>${esc(profileLabel(p))}</b>. Check them (especially the comment template), then press <b>Save options</b>.`
+    : `${esc(profileLabel(p))} uses the default options, nothing to copy.`, n ? "ok" : "info", 8000);
 }
 
 let tzOptionsReady = false;
@@ -1489,6 +1518,11 @@ async function saveSecret(name) {
     const encrypted_value = window.PodCrypto.sealSecret(window.nacl, key.key, value);
     await gh(`${R()}/actions/secrets/${name}`, { method: "PUT", body: { encrypted_value, key_id: key.key_id } });
     input.value = "";
+    if (name === META_SECRET) {
+      // Remembered on this computer only (with "Remember on this computer"), to reuse it for another channel.
+      if (S.remember) S.cfg.metaToken = value; else delete S.cfg.metaToken;
+      saveCfg();
+    }
     toast(`${name} saved.`, "ok");
     await loadSettingsData();
     renderSecrets();
@@ -1690,7 +1724,7 @@ async function connect(token, repo, ytKey, remember) {
   if (switching) {
     // Another repository = another channel: start from its saved profile, or from scratch.
     const known = S.profiles.find((p) => sameRepo(p.repo, next.repo));
-    Object.assign(next, { channel: known?.channel || "", channelInfo: known?.channelInfo || null, tz: known?.tz || "", time: known?.time || "" });
+    Object.assign(next, { channel: known?.channel || "", channelInfo: known?.channelInfo || null, tz: known?.tz || "", time: known?.time || "", metaToken: known?.metaToken });
   }
   S.cfg = next;
   let repoInfo;
@@ -1764,6 +1798,12 @@ document.addEventListener("click", (ev) => {
   if (t.dataset.saveSecret) { saveSecret(t.dataset.saveSecret); return; }
   if (t.dataset.delSecret) { deleteSecret(t.dataset.delSecret); return; }
   if ("fillYt" in t.dataset) { $("#sec-YOUTUBE_API_KEY").value = S.cfg.ytKey; return; }
+  if (t.dataset.fillMeta) {
+    const p = S.profiles.find((x) => sameRepo(x.repo, t.dataset.fillMeta));
+    if (p?.metaToken) { $(`#sec-${META_SECRET}`).value = p.metaToken; toast(`Token from ${esc(profileLabel(p))} filled in. Press <b>Save</b>, then run the access test.`, "info"); }
+    return;
+  }
+  if (t.dataset.copyVars) { copyVarsFrom(t.dataset.copyVars); return; }
 
   switch (t.id) {
     case "ab-clear": S.selDate = S.selVideo = null; S.replace = false; S.videoFile = null; S.todayAt = ""; renderData(); break;

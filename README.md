@@ -186,6 +186,11 @@ history, and the channels never touch each other.
 4. Go through the checklist again for this channel: upload the project, add the Instagram token and account ID
    of the **second** Instagram account, pick the channel and publish time, run the access test.
 
+Shortcuts for a new channel: **Use the panel's key** fills the YouTube key, **Use the token from …** reuses the
+Instagram token of a channel set up in this panel (it's remembered on this computer only, with *Remember on this
+computer*), and **Options → Copy from …** copies the cover, AI label, comment and other options into the form
+(check them, then press **Save options**). The Instagram **account ID** is always the new account's own.
+
 Switch channels in the same menu. The YouTube API key can be the same for all channels. One Meta System User
 token can cover several Instagram accounts if you assign all of them to it (step 4b), so only the
 **account ID** has to differ. "Download my Shorts" saves each channel into its own folder

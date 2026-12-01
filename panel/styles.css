@@ -504,3 +504,5 @@ table.runs tr:hover td { background: var(--surface-2); }
 }
 .adding-note { margin-bottom: 18px; border-color: var(--accent-line); }
 .adding-note p { margin: 6px 0 12px; }
+.copy-row { align-items: center; flex-wrap: wrap; margin-bottom: 4px; }
+.copy-row .hint { margin: 0 4px 0 0; }
