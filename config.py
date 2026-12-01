@@ -55,7 +55,9 @@ TIMEZONE = env("TIMEZONE", env("PUBLISH_TIMEZONE", "UTC"))  # IANA name, e.g. Eu
 PUBLISH_TIME = env("PUBLISH_TIME", "17:00")
 COMMENT_DELAY_SECONDS = int(env("COMMENT_DELAY_SECONDS", "60"))
 # How long before the target time the publish job may start (upload the video and wait).
-PREP_LEAD_MINUTES = int(env("PREP_LEAD_MINUTES", "40"))
+# 20 = the run 35 min ahead exits at once and the run 15 min ahead does the work: a waiting run
+# counts as GitHub Actions minutes, so this halves the minutes per channel (several channels fit the free quota).
+PREP_LEAD_MINUTES = int(env("PREP_LEAD_MINUTES", "20"))
 # How long after the target time we still publish (delayed cron / re-run).
 LATE_GRACE_MINUTES = int(env("LATE_GRACE_MINUTES", "180"))
 # Post today: how long before the chosen time the run stops waiting and starts the upload.

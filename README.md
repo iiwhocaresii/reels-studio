@@ -196,8 +196,9 @@ token can cover several Instagram accounts if you assign all of them to it (step
 **account ID** has to differ. "Download my Shorts" saves each channel into its own folder
 (`Downloads/Shorts/<channel>`). If you use cron-job.org (step 7), add one job per repository. To remove a
 channel from the panel, switch to it and press **Disconnect** in Settings. Nothing on GitHub or Instagram is deleted.
-Free GitHub Actions minutes for private repositories are shared by all your repositories, so check
-**GitHub → Settings → Billing** now and then.
+Free GitHub Actions minutes for private repositories are shared by all your repositories (2,000 a month on
+the free plan). One channel posting every day uses roughly 600 of them, so three channels fit; check
+**GitHub → Settings → Billing → Usage** now and then.
 
 ---
 
@@ -297,6 +298,7 @@ Free GitHub Actions minutes for private repositories are shared by all your repo
 | `TIMEZONE` | `UTC` | IANA name, e.g. `Europe/Prague`, `America/New_York` |
 | `PUBLISH_TIME` | `17:00` | 24-hour `HH:MM` |
 | `COMMENT_DELAY_SECONDS` | `60` | delay of the comment after publishing |
+| `PREP_LEAD_MINUTES` | `20` | how early a publish run may start the upload; the run then waits for the publish time, which counts as Actions minutes (~15–20 min per Reel) |
 | `COMMENT_MODE` | `youtube` | `youtube` = copy your comment from the Short, `template` = `COMMENT_TEMPLATE`, `off` |
 | `COMMENT_TEMPLATE` | `▶️ Full video on YouTube: {full_video_url}`<br>`🔗 Link in bio` | `{full_video_url}` = first YouTube link in the Short's description (else your channel), also `{short_url}`, `{channel_url}`, `{title}` |
 | `COVER_MODE` | `grid` | `grid` = the Short's design at full height on a landscape cover, blurred fill on the sides (hosted ~1 h on Litterbox, Uguu or tmpfiles.org, falls back to `youtube`), `youtube` = thumbnail as is (grid crops it), `none` = Instagram picks a frame |

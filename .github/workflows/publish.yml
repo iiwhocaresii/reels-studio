@@ -2,8 +2,10 @@
 #
 #    GitHub Actions cron runs in UTC and is often late, so it starts early (35 and
 #    15 minutes ahead) at every UTC offset the timezone uses (summer and winter time).
-#    The script decides which run is the right one: it uploads the video, waits for
-#    FINISHED and publishes at exactly PUBLISH_TIME. Other runs exit within seconds.
+#    The script decides which run is the right one: the first run that starts at most
+#    PREP_LEAD_MINUTES (default 20) ahead uploads the video, waits for FINISHED and
+#    publishes at exactly PUBLISH_TIME. Other runs exit within seconds. (The 35-minute
+#    run is a backup for a late GitHub schedule; waiting counts as Actions minutes.)
 #
 #    The schedule block below is rewritten by the control panel whenever you change
 #    the publish time or timezone. Default: 17:00 UTC.
@@ -39,6 +41,7 @@ env:
   PUBLISH_TIME: ${{ vars.PUBLISH_TIME }}
   MEDIA_HOST: ${{ vars.MEDIA_HOST }}
   COMMENT_DELAY_SECONDS: ${{ vars.COMMENT_DELAY_SECONDS }}
+  PREP_LEAD_MINUTES: ${{ vars.PREP_LEAD_MINUTES || '20' }}
 
 jobs:
   publish:
