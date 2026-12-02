@@ -20,7 +20,7 @@ from pathlib import Path
 import pytz
 
 import config
-from publisher import GraphClient, build_caption, build_comment, compute_publish_time, fmt_unix, publish_reel, sleep_until, to_unix
+from publisher import GraphClient, GraphError, build_caption, build_comment, compute_publish_time, fmt_unix, publish_reel, sleep_until, to_unix
 from cover import make_grid_cover
 import facebook_page
 from youtube_client import YouTubeClient, download_short, find_full_video_url, use_uploaded_video
@@ -231,7 +231,19 @@ def cmd_publish(args) -> int:
 
     ai = bool(pending.get("ai_generated"))
     print(f"🏷️  Instagram AI info label: {'on' if ai else 'off'}")
-    media_id = publish_reel(client, config.VIDEO_FILE, pending["caption"], cover_url_for(pending), target, ai_generated=ai)
+    # Meta sometimes can't read the hosted cover ("code 36001: the image could not be processed"). That fails while the
+    # container is created, before anything is published, so it is safe to retry with the YouTube thumbnail, then no cover.
+    covers = [cover_url_for(pending)]
+    covers += [c for c in (pending.get("cover_url"), None) if c not in covers]
+    for i, cover in enumerate(covers):
+        try:
+            media_id = publish_reel(client, config.VIDEO_FILE, pending["caption"], cover, target, ai_generated=ai)
+            break
+        except GraphError as exc:
+            if exc.code != 36001 or i == len(covers) - 1:
+                raise
+            nxt = "the YouTube thumbnail" if covers[i + 1] else "no custom cover"
+            print(f"⚠️  Meta could not read the cover image ({exc}). Trying again with {nxt}.")
     published_at = time.time()
     permalink = client.permalink(media_id)
     print(f"🚀 Reel published {fmt_unix(published_at)}: {permalink} (media {media_id})")
