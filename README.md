@@ -56,6 +56,10 @@ same panel at <http://127.0.0.1:48765> and adds:
 
 It listens only on 127.0.0.1 and accepts actions only from its own page.
 
+Optional environment variables: `REELS_SHORTS_DIR` saves the Shorts into another folder (for example
+inside a project folder on a work computer), `REELS_STUDIO_PORT` uses another port than 48765. The panel
+remembers its channels per address, so keep the same port on the same computer.
+
 **Windows one-click install / another computer:** copy the project folder (without `.venv`
 and `work`) and double-click **`Install Reels Studio.bat`**. It installs Python if needed,
 the packages and a **Reels Studio** desktop shortcut. Everything else (keys, schedule, queue)

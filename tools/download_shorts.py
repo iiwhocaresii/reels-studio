@@ -28,7 +28,8 @@ import yt_dlp  # noqa: E402
 from youtube_client import ytdlp_options  # noqa: E402
 
 SETTINGS = Path(__file__).with_name("download_shorts.json")
-OUT_DIR = Path.home() / "Downloads" / "Shorts"
+# REELS_SHORTS_DIR = another folder (e.g. inside a project folder on a work computer); default Downloads/Shorts
+OUT_DIR = Path(os.environ.get("REELS_SHORTS_DIR") or Path.home() / "Downloads" / "Shorts").expanduser()
 HOW_MANY = 15  # newest Shorts to check
 VIDEO_EXT = (".mp4", ".mov", ".m4v")
 

@@ -23,7 +23,8 @@ if sys.stdout is None:  # started via pythonw (no console): keep a log instead
 
 from download_shorts import OUT_DIR, download_new, local_files  # noqa: E402
 
-PORT = 48765
+# REELS_STUDIO_PORT = another port (e.g. when an older copy of the app already uses 48765)
+PORT = int(os.environ.get("REELS_STUDIO_PORT") or 48765)
 PANEL = TOOLS.parent / "panel"
 MIGRATED = TOOLS / ".panel-migrated"  # the old file:// panel already handed its settings over
 
@@ -137,7 +138,7 @@ def already_running() -> bool:
 
 
 def open_panel() -> None:
-    if not MIGRATED.exists():
+    if not MIGRATED.exists() and PORT == 48765:  # to-app.html hands settings over to port 48765 only
         # First start: open the old file:// panel once; it forwards its saved settings to the app.
         MIGRATED.write_text("1", encoding="utf-8")
         webbrowser.open((PANEL / "to-app.html").as_uri())
