@@ -265,7 +265,9 @@ function switchProfile(repo) {
   const p = S.profiles.find((x) => sameRepo(x.repo, repo));
   if (!p || sameRepo(p.repo, S.cfg.repo)) return;
   // Scheduling, uploading or a test still sending to the current repository: never split it across two.
-  if (S.cfg.repo && document.querySelector("button:disabled .spin")) {
+  // A hidden action bar keeps its last "Sending…" button after a successful send: that one isn't running anymore.
+  const running = [...document.querySelectorAll("button:disabled .spin")].some((el) => !el.closest(".action-bar:not(.show)"));
+  if (S.cfg.repo && running) {
     toast("Wait until the current action finishes, then switch the channel.", "info");
     renderProfiles();
     return;
