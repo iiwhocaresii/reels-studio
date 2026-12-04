@@ -91,7 +91,10 @@ FACEBOOK_REELS = env("FACEBOOK_REELS", "off").lower() in ("on", "true", "yes", "
 # none    = Instagram picks a frame from the video
 COVER_MODE = env("COVER_MODE", "grid").lower()
 
-# --- Instagram caption limits ---
+# --- Instagram caption ---
+# caption.json in the repo root (optional) = the "short" caption style, written like a hand-made caption:
+# follow line, a few hashtags, own Facebook variant. Without it: title + description + tags. See captions.py / README.
+CAPTION_FILE = BASE_DIR / "caption.json"
 CAPTION_MAX_CHARS = 2200
 CAPTION_MAX_HASHTAGS = 30
 

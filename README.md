@@ -217,6 +217,42 @@ Instagram's API has no “also share to Facebook” switch, so Reels Studio can 
 The Page is found by itself (the Page whose linked Instagram account is `GRAPH_API_ACCOUNT_ID`). If Facebook fails,
 the Instagram Reel is already out: the run only shows a warning. Facebook picks the cover from the video.
 
+### 10 · Caption like a hand-written one (optional)
+By default the caption is the Short's title + description + its tags as hashtags. Captions written by hand for Instagram
+often do better: a "Follow @you" line instead of YouTube phrases, a few hashtags, no long tag list. Add a file
+**`caption.json`** to the root of your repository (GitHub → *Add file*) and every Reel gets that style, Reels already
+in the queue too (the caption is rebuilt right before publishing):
+
+```json
+{
+  "style": "short",
+  "title": true,
+  "follow_instagram": "Follow @yourchannel – a new story every day.",
+  "follow_facebook": "Follow Your Channel – a new story every day.",
+  "follow_inline": false,
+  "next_part": true,
+  "drop_lines": ["Sources:"],
+  "credit": "",
+  "hashtags_instagram": 5,
+  "hashtags_facebook": 4,
+  "extra_hashtags": []
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `title` | The title (without `#shorts`) as the first line |
+| `follow_instagram` / `follow_facebook` | Follow line; on Facebook a `@handle` is not a link, so use the Page name there |
+| `follow_inline` | Put the follow line right after the series line (`… Part 2 of 6.`) instead of its own paragraph |
+| `next_part` | `Part 2 of 6` → `Part 2 of 6 – Part 3 is next.` |
+| `drop_lines` | Description lines starting with these are left out |
+| `credit` | Short line added at the end (e.g. instead of a long disclaimer you dropped) |
+| `hashtags_instagram` / `hashtags_facebook` | How many hashtags: from the description's hashtag line, then `extra_hashtags`; Facebook keeps the first ones + the last one |
+
+Sentences about the playlist or subscribing are removed (they only make sense on YouTube), and so is a "Follow …"
+sentence from the description when you set your own follow line. Delete the file (or `"style": "full"`) to go back.
+`python main.py status` shows both captions of the prepared Reel; the "Schedule" run summary shows them too.
+
 ---
 
 ## Daily use
@@ -252,6 +288,7 @@ the Instagram Reel is already out: the run only shows a warning. Facebook picks 
   Instagram profile is checked for the same caption. Posted a Short by hand? Select it in
   the Planner and click **Already on Instagram?**
 - `#shorts` and similar YouTube-only hashtags are removed from the Instagram caption.
+  For a caption that looks hand-written (follow line, a few hashtags) add `caption.json`, see setup step 10.
 - You can schedule up to 88 days ahead.
 
 ---
@@ -291,6 +328,7 @@ the Instagram Reel is already out: the run only shows a warning. Facebook picks 
 | `main.py` | CLI: `prepare`, `wait`, `publish`, `status` |
 | `youtube_client.py` | Latest Short, metadata, author comment, download via yt-dlp |
 | `publisher.py` | Caption + hashtags, timing, Graph API, publishing |
+| `captions.py` | Optional hand-written caption style from `caption.json` (Instagram + Facebook variant) |
 | `auto_commenter.py` | Posts the comment under the Reel |
 | `facebook_page.py` | Optional: the same Reel on the linked Facebook Page (`FACEBOOK_REELS`) |
 | `media_host.py` | Fallback temporary public hosting (litterbox / R2 / S3) |

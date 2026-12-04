@@ -20,7 +20,7 @@ from pathlib import Path
 import pytz
 
 import config
-from publisher import GraphClient, GraphError, build_caption, build_comment, compute_publish_time, fmt_unix, publish_reel, sleep_until, to_unix
+from publisher import GraphClient, GraphError, build_captions, build_comment, compute_publish_time, fmt_unix, publish_reel, sleep_until, to_unix
 from cover import make_grid_cover
 import facebook_page
 from youtube_client import YouTubeClient, download_short, find_full_video_url, use_uploaded_video
@@ -95,7 +95,7 @@ def cmd_prepare(args) -> int:
     print(f"🔗 Full video: {full_video_url or '(no link in the description)'}")
     print(f"💬 Instagram comment ({config.COMMENT_MODE}): {comment!r}")
 
-    caption = build_caption(short.title, short.description, short.tags)
+    caption, facebook_caption = build_captions(short.title, short.description, short.tags)
     print(f"🕔 Publish at: {publish_at:%Y-%m-%d %H:%M:%S %Z} = {publish_unix} (UTC unix)")
 
     video = {}
@@ -126,6 +126,7 @@ def cmd_prepare(args) -> int:
         "youtube_comment": short.author_comment,
         "author_comment": comment,  # what gets posted under the Reel (None = no comment)
         "caption": caption,
+        "facebook_caption": facebook_caption,  # differs only with caption.json (own follow line, fewer hashtags)
         # grid: cover_file is hosted at publish time; cover_url is the fallback
         "cover_url": short.thumbnail_url if config.COVER_MODE in ("youtube", "grid") else None,
         "cover_file": cover_file,
@@ -152,6 +153,7 @@ def cmd_prepare(args) -> int:
         f"- **Video:** {video.get('width')}x{video.get('height')} {video.get('vcodec')} / {video.get('acodec')}\n"
         f"- **Comment under the Reel:** {'see below' if comment else 'none, commenting will be skipped'}\n\n"
         f"```\n{caption}\n```"
+        + (f"\n\nFacebook:\n```\n{facebook_caption}\n```" if facebook_caption != caption else "")
         + (f"\n\n💬 Comment:\n```\n{comment}\n```" if comment else "")
     )
     return 0
@@ -192,6 +194,11 @@ def cmd_publish(args) -> int:
         return 0
 
     pending = json.loads(config.PENDING_FILE.read_text(encoding="utf-8"))
+    if config.CAPTION_FILE.is_file():  # Reels queued before caption.json was added or changed get the current style too
+        pending["caption"], pending["facebook_caption"] = build_captions(
+            pending["title"], pending.get("description") or "", pending.get("tags") or [])
+        config.PENDING_FILE.write_text(json.dumps(pending, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"📝 Caption from {config.CAPTION_FILE.name}:\n{pending['caption']}")
     mode = {"mode": pending["mode"]} if pending.get("mode") else {}
     now = time.time()
     target = now if args.now else pending["scheduled_publish_time"]
@@ -248,7 +255,7 @@ def cmd_publish(args) -> int:
     permalink = client.permalink(media_id)
     print(f"🚀 Reel published {fmt_unix(published_at)}: {permalink} (media {media_id})")
     config.gh_summary(f"### 🚀 Reel published\n{permalink} · {fmt_unix(published_at)}")
-    fb = facebook_page.share(config.VIDEO_FILE, pending["caption"])  # FACEBOOK_REELS=on; never raises
+    fb = facebook_page.share(config.VIDEO_FILE, pending.get("facebook_caption") or pending["caption"])  # FACEBOOK_REELS=on; never raises
     fb_fields = {"facebook_video_id": fb["video_id"], "facebook_url": fb["url"]} if fb else {}
 
     record_published({
@@ -294,6 +301,8 @@ def cmd_status(_args) -> int:
     print(f"Comment:    {p.get('author_comment') or '(none, will be skipped)'}")
     print(f"Video:      {'OK' if config.VIDEO_FILE.is_file() else 'missing'}")
     print(f"\n--- Caption ---\n{p['caption']}")
+    if p.get("facebook_caption") and p["facebook_caption"] != p["caption"]:
+        print(f"\n--- Facebook caption ---\n{p['facebook_caption']}")
     return 0
 
 

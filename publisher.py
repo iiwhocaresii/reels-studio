@@ -8,6 +8,7 @@ from pathlib import Path
 import pytz
 import requests
 
+import captions
 import config
 
 TRANSIENT_CODES = {1, 2, 4, 17, 32, 613}
@@ -123,6 +124,18 @@ def build_caption(title: str, description: str, tags: list[str]) -> str:
         caption = f"{body}\n\n{tag_line}".strip()[: config.CAPTION_MAX_CHARS]
         print("⚠️  Caption trimmed to 2200 characters (Instagram limit).")
     return caption
+
+
+def build_captions(title: str, description: str, tags: list[str]) -> tuple[str, str]:
+    """(Instagram, Facebook) caption: the short style when caption.json turns it on, else the full caption for both."""
+    style = captions.load_style(config.CAPTION_FILE)
+    if not style:
+        caption = build_caption(title, description, tags)
+        return caption, caption
+    return tuple(
+        captions.short_caption(title, description, style, platform)[: config.CAPTION_MAX_CHARS]
+        for platform in ("instagram", "facebook")
+    )
 
 
 def _normalize(text: str) -> str:
