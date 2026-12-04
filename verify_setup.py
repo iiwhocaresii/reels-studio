@@ -213,6 +213,40 @@ def check_graph(config) -> None:
             check("Token permission pages_manage_posts (Facebook Reels)", False, str(exc)[:200])
 
 
+def check_cover(config) -> None:
+    """COVER_MODE=grid: the cover must be hosted where Meta can read it. A container with a test cover is created and
+    never uploaded to nor published (it expires within 24 h): that is exactly where Instagram checks the cover_url."""
+    import subprocess
+    import tempfile
+    from pathlib import Path
+
+    import media_host
+    from publisher import GraphClient
+    from youtube_client import ffmpeg_path
+
+    if config.COVER_MODE != "grid":
+        print(f"ℹ️  COVER_MODE={config.COVER_MODE}, no cover hosting needed.")
+        return
+    if not (config.env("GRAPH_API_ACCESS_TOKEN") and config.env("GRAPH_API_ACCOUNT_ID")):
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "cover.jpg"
+        subprocess.run([ffmpeg_path(), "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=c=0x202020:s=1080x1920",
+                        "-frames:v", "1", "-q:v", "2", str(path)], check=True)
+        try:
+            url = media_host.host_cover(path)
+            check("Cover hosting", True, url.split("?")[0][:120])
+        except Exception as exc:  # noqa: BLE001
+            check("Cover hosting", False, str(exc)[:300])
+            return
+    try:
+        client = GraphClient(config.env("GRAPH_API_ACCESS_TOKEN"), config.env("GRAPH_API_ACCOUNT_ID"))
+        c = client.create_reel_container("Reels Studio cover test (never published)", url)
+        check("Instagram reads the hosted cover", bool(c.get("id")), f"test container {c.get('id')} (not published)")
+    except Exception as exc:  # noqa: BLE001
+        check("Instagram reads the hosted cover", False, str(exc)[:300])
+
+
 def check_upload(config) -> None:
     import tempfile
     from pathlib import Path
@@ -237,7 +271,7 @@ def main() -> int:
     parser.add_argument("--skip-ytdlp", action="store_true")
     parser.add_argument("--test-upload", action="store_true")
     # The cloud test runs each area as its own step, so the panel can show ✅/❌ per area.
-    parser.add_argument("--only", choices=("youtube", "download", "instagram"))
+    parser.add_argument("--only", choices=("youtube", "download", "instagram", "cover"))
     args = parser.parse_args()
     only = args.only
 
@@ -259,6 +293,9 @@ def main() -> int:
     if only in (None, "instagram"):
         print("\n=== Instagram Graph API ===")
         check_graph(config)
+    if only in (None, "cover"):
+        print("\n=== Reel cover ===")
+        check_cover(config)
     if args.test_upload:
         print("\n=== Temporary hosting ===")
         check_upload(config)

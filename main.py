@@ -171,8 +171,8 @@ def cover_url_for(pending: dict) -> str | None:
         import media_host
 
         try:
-            url = media_host.upload_temporary(path, "image/jpeg")
-            print(f"🖼️  Grid-fitted cover hosted for 1 h: {url}")
+            url = media_host.host_cover(path)
+            print(f"🖼️  Grid-fitted cover hosted for about 1 h: {url}")
             return url
         except Exception as exc:  # noqa: BLE001 – a cover must never block publishing
             print(f"⚠️  Could not host the grid cover ({exc}), using the YouTube thumbnail.")

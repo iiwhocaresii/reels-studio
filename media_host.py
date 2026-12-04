@@ -1,7 +1,9 @@
-"""Fallback temporary public video hosting (only when MEDIA_HOST != resumable).
+"""Temporary public hosting: the Reel cover (COVER_MODE=grid) and, when MEDIA_HOST != resumable, the video.
 
-The Graph API downloads the video from a public URL (the video_url parameter).
-The default "resumable" mode doesn't need that URL: the video is uploaded straight to Meta.
+The Graph API only takes the cover as a public URL (cover_url), and the video too unless it is uploaded straight
+to Meta (the default "resumable" mode). The cover goes to Facebook itself first: an unpublished, temporary photo
+on the Page linked to the Instagram account. Meta reads its own CDN reliably; the free hosts below are the
+fallback (Meta now and then can't read them: "the image could not be processed", code 36001).
 """
 
 from pathlib import Path
@@ -67,6 +69,50 @@ def upload_temporary(path: Path, mimetype: str) -> str:
         except Exception as exc:  # noqa: BLE001 – try the next host
             errors.append(f"{name}: {exc}")
     raise RuntimeError("; ".join(errors))
+
+
+def upload_meta_photo(path: Path) -> str:
+    """Hosts an image on Facebook: an unpublished, temporary photo on the Page linked to the Instagram account.
+
+    It never shows on the Page and Facebook deletes it by itself. Needs a Page and pages_manage_posts on the
+    token (the same as "Also post on Facebook"); without them the caller falls back to the free hosts.
+    """
+    import facebook_page
+
+    page = facebook_page.find_page(config.require("GRAPH_API_ACCESS_TOKEN"), config.require("GRAPH_API_ACCOUNT_ID"))
+    base = f"https://{config.GRAPH_API_HOST}/{config.GRAPH_API_VERSION}"
+    with path.open("rb") as fh:
+        resp = requests.post(
+            f"{base}/{page['id']}/photos",
+            data={"published": "false", "temporary": "true", "access_token": page["access_token"]},
+            files={"source": (path.name, fh, "image/jpeg")},
+            timeout=120,
+        )
+    try:
+        payload = resp.json()
+    except ValueError:
+        payload = {"error": {"message": resp.text[:300]}}
+    if not resp.ok or "error" in payload or not payload.get("id"):
+        err = payload.get("error", payload)
+        raise RuntimeError(f"Graph API {resp.status_code} (code {err.get('code')}): {err.get('message') or payload}")
+    resp = requests.get(f"{base}/{payload['id']}", params={"fields": "images", "access_token": page["access_token"]}, timeout=60)
+    images = resp.json().get("images") or [] if resp.ok else []
+    if not images:
+        raise RuntimeError(f"photo {payload['id']} has no image URL ({resp.text[:200]})")
+    url = max(images, key=lambda i: i.get("width", 0))["source"]
+    verify_public_url(url)
+    return url
+
+
+def host_cover(path: Path) -> str:
+    """Public URL of the Reel cover for about an hour: Facebook first (Meta reads its own CDN), then the free hosts."""
+    try:
+        url = upload_meta_photo(path)
+        print("🖼️  Cover hosted on Facebook (unpublished temporary photo on the linked Page)")
+        return url
+    except Exception as exc:  # noqa: BLE001 – no Page / no permission / API hiccup: the free hosts still work
+        print(f"ℹ️  Facebook could not host the cover ({str(exc)[:200]}), trying the free hosts.")
+    return upload_temporary(path, "image/jpeg")
 
 
 def upload_s3(path: Path, expires_seconds: int = 3600) -> str:

@@ -357,7 +357,7 @@ sentence from the description when you set your own follow line. Delete the file
 | `PREP_LEAD_MINUTES` | `20` | how early a publish run may start the upload; the run then waits for the publish time, which counts as Actions minutes (~15–20 min per Reel) |
 | `COMMENT_MODE` | `youtube` | `youtube` = copy your comment from the Short, `template` = `COMMENT_TEMPLATE`, `off` |
 | `COMMENT_TEMPLATE` | `▶️ Full video on YouTube: {full_video_url}`<br>`🔗 Link in bio` | `{full_video_url}` = first YouTube link in the Short's description (else your channel), also `{short_url}`, `{channel_url}`, `{title}` |
-| `COVER_MODE` | `grid` | `grid` = the Short's 9:16 design cut out of the YouTube thumbnail, sent as a portrait 1080×1920 cover like one picked in the app (hosted ~1 h on Litterbox, Uguu or tmpfiles.org, falls back to `youtube`), `youtube` = thumbnail as is (grid crops it), `none` = Instagram picks a frame |
+| `COVER_MODE` | `grid` | `grid` = the Short's 9:16 design cut out of the YouTube thumbnail, sent as a portrait 1080×1920 cover like one picked in the app (hosted as an unpublished temporary photo on the linked Facebook Page, else ~1 h on Litterbox, Uguu or tmpfiles.org; falls back to `youtube`), `youtube` = thumbnail as is (grid crops it), `none` = Instagram picks a frame |
 | `AI_LABEL` | `off` | default Instagram “AI info” label (`on`/`off`); changeable per Reel when scheduling |
 | `FACEBOOK_REELS` | `off` | `on` = the same Reel also on the linked Facebook Page (step 9, needs `pages_manage_posts`) |
 | `MEDIA_HOST` | `resumable` | `litterbox` / `s3` fallbacks |
@@ -417,6 +417,11 @@ python main.py publish --now                       # publishes RIGHT NOW (carefu
   shows its centre at full width. (A landscape cover with the design at full height looked smaller in
   the grid, three quarters of the tile's width.) The cover is built at publish time, so already queued
   Reels get layout fixes too; a Reel that is already out has to be given its cover in the app (Edit → Cover).
+  The cover needs a public URL. It is hosted on Facebook itself (an unpublished, temporary photo on the Page
+  linked to the Instagram account, needs `pages_manage_posts` like “Also post on Facebook”), because Meta now and
+  then can't read the free hosts ("the image could not be processed", code 36001) and the Reel then goes out with
+  the plain YouTube thumbnail, narrow in the grid. The **access test** in the panel checks the whole chain
+  (**Reel cover**: hosting + Instagram reads it) without publishing anything.
 - **Permission error (code 10 / 200).** The token is missing `instagram_content_publish`
   or `instagram_manage_comments`. Run the **access test** in the panel to see what's missing.
 
