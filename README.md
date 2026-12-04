@@ -319,7 +319,7 @@ the Instagram Reel is already out: the run only shows a warning. Facebook picks 
 | `PREP_LEAD_MINUTES` | `20` | how early a publish run may start the upload; the run then waits for the publish time, which counts as Actions minutes (~15–20 min per Reel) |
 | `COMMENT_MODE` | `youtube` | `youtube` = copy your comment from the Short, `template` = `COMMENT_TEMPLATE`, `off` |
 | `COMMENT_TEMPLATE` | `▶️ Full video on YouTube: {full_video_url}`<br>`🔗 Link in bio` | `{full_video_url}` = first YouTube link in the Short's description (else your channel), also `{short_url}`, `{channel_url}`, `{title}` |
-| `COVER_MODE` | `grid` | `grid` = the Short's design at full height on a landscape cover, blurred fill on the sides (hosted ~1 h on Litterbox, Uguu or tmpfiles.org, falls back to `youtube`), `youtube` = thumbnail as is (grid crops it), `none` = Instagram picks a frame |
+| `COVER_MODE` | `grid` | `grid` = the Short's 9:16 design cut out of the YouTube thumbnail, sent as a portrait 1080×1920 cover like one picked in the app (hosted ~1 h on Litterbox, Uguu or tmpfiles.org, falls back to `youtube`), `youtube` = thumbnail as is (grid crops it), `none` = Instagram picks a frame |
 | `AI_LABEL` | `off` | default Instagram “AI info” label (`on`/`off`); changeable per Reel when scheduling |
 | `FACEBOOK_REELS` | `off` | `on` = the same Reel also on the linked Facebook Page (step 9, needs `pages_manage_posts`) |
 | `MEDIA_HOST` | `resumable` | `litterbox` / `s3` fallbacks |
@@ -373,10 +373,12 @@ python main.py publish --now                       # publishes RIGHT NOW (carefu
   with *Publish today's package right away* ticked.
 - **GitHub Actions minutes.** Private repositories get 2,000 free minutes a month. A
   publishing day uses about 40 minutes; a day without a package uses about 4.
-- **Cover.** The profile grid shows the centre of a Reel cover. With `COVER_MODE=grid` (default) the
-  tool puts your Short's design at full height on a landscape cover with a blurred fill on the sides,
-  so it fills the tile without depending on Instagram's exact crop size. The cover is built at
-  publish time, so already queued Reels get layout fixes too.
+- **Cover.** With `COVER_MODE=grid` (default) the tool cuts the Short's 9:16 design out of the
+  YouTube thumbnail (YouTube stores it as 16:9 with a blurred fill) and sends it as a portrait
+  1080×1920 cover, exactly what you get when you pick a cover in the Instagram app: the profile grid
+  shows its centre at full width. (A landscape cover with the design at full height looked smaller in
+  the grid, three quarters of the tile's width.) The cover is built at publish time, so already queued
+  Reels get layout fixes too; a Reel that is already out has to be given its cover in the app (Edit → Cover).
 - **Permission error (code 10 / 200).** The token is missing `instagram_content_publish`
   or `instagram_manage_comments`. Run the **access test** in the panel to see what's missing.
 

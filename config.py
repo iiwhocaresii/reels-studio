@@ -84,7 +84,8 @@ AI_LABEL = env("AI_LABEL", "off").lower() in ("on", "true", "yes", "1")
 # (the token needs pages_manage_posts). A Facebook failure never stops the Instagram Reel.
 FACEBOOK_REELS = env("FACEBOOK_REELS", "off").lower() in ("on", "true", "yes", "1")
 
-# grid    = the Short's design at full height on a landscape cover with a blurred fill on the sides,
+# grid    = the Short's 9:16 design cut out of the YouTube thumbnail, sent as a portrait 1080 x 1920 cover
+#           (looks like a cover picked in the app; the grid shows its centre at full width),
 #           hosted for about 1 h because the API needs a public image URL
 # youtube = YouTube thumbnail as is (the profile grid crops its edges)
 # none    = Instagram picks a frame from the video
